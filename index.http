@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Tic Tac Toe - Pro Edition</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+body{
+  height:100vh;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#000;
+  color:#fff;
+}
+canvas#bg{
+  position:absolute;
+  top:0;left:0;
+  width:100%;height:100%;
+  z-index:-1;
+}
+.container{
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+h1{
+  font-size:2em;
+  text-shadow:0 0 20px #00ffff;
+  margin-bottom:15px;
+}
+button{
+  border:2px solid #00ffff;
+  background:transparent;
+  color:#00ffff;
+  padding:10px 25px;
+  border-radius:50px;
+  font-size:1.1em;
+  margin:8px;
+  cursor:pointer;
+  transition:all .3s;
+}
+button:hover{
+  background:#00ffff;
+  color:#000;
+  box-shadow:0 0 20px #00ffff;
+  transform:scale(1.05);
+}
+select{
+  margin-top:10px;
+  background:transparent;
+  color:#00ffff;
+  border:2px solid #00ffff;
+  border-radius:20px;
+  padding:6px 12px;
+}
+.board{
+  display:none;
+  grid-template-columns:repeat(3,90px);
+  grid-template-rows:repeat(3,90px);
+  gap:8px;
+  justify-content:center;
+  margin-top:20px;
+}
+.cell{
+  width:90px;height:90px;
+  background:rgba(255,255,255,0.05);
+  border-radius:15px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:3em;
+  cursor:pointer;
+  transition:.3s;
+  box-shadow:0 0 10px rgba(255,255,255,0.1) inset;
+}
+.cell:hover{background:rgba(255,255,255,0.15);}
+.neon-o{color:#00f5ff;text-shadow:0 0 10px #00f5ff,0 0 20px #00f5ff,0 0 40px #00f5ff;}
+.neon-x{color:#ff0066;text-shadow:0 0 10px #ff0066,0 0 20px #ff0066,0 0 40px #ff0066;}
+.status{margin-top:15px;font-size:1.1em;text-shadow:0 0 10px #00f5ff;}
+.scoreboard{display:none;margin-top:10px;font-size:1em;}
+.scoreboard span{margin:0 10px;text-shadow:0 0 10px #00f5ff;}
+#modeSelect,#difficultySelect{display:none;}
+.victory-popup{
+  display:none;
+  position:fixed;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  background:rgba(0,0,0,0.8);
+  border:2px solid #00ffff;
+  padding:30px;
+  border-radius:20px;
+  box-shadow:0 0 20px #00ffff;
+}
+.victory-popup h2{
+  color:#00ffff;
+  text-shadow:0 0 20px #00ffff;
+}
+@media(max-width:600px){
+  .board{grid-template-columns:repeat(3,80px);grid-template-rows:repeat(3,80px);}
+  .cell{width:80px;height:80px;font-size:2.5em;}
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="container">
+  <h1>NEON TIC TAC TOE</h1>
+  <button id="startBtn">START GAME</button>
+  <select id="modeSelect">
+    <option value="pvc">Player vs Computer</option>
+    <option value="pvp">Player vs Player</option>
+  </select>
+  <select id="difficultySelect">
+    <option value="easy">Easy</option>
+    <option value="medium">Medium</option>
+    <option value="hard">Hard</option>
+  </select>
+  <div class="scoreboard" id="scoreboard">
+    🧑 Player: <b id="playerScore">0</b> |
+    💻 Computer: <b id="computerScore">0</b> |
+    🤝 Draws: <b id="drawScore">0</b>
+  </div>
+  <div class="board" id="board">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+  <div class="status" id="status"></div>
+  <button id="restartBtn" style="display:none;">RESTART</button>
+</div>
+
+<div class="victory-popup" id="popup">
+  <h2 id="popupText"></h2>
+  <button id="popupClose">OK</button>
+</div>
+
+<audio id="bgm" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2021/09/22/audio_2b9a57a6b2.mp3?filename=neon-gaming-128925.mp3" type="audio/mpeg">
+</audio>
+<audio id="clickSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_29fa9f58ba.mp3?filename=click-124467.mp3"></audio>
+<audio id="winSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_b0d2a9950b.mp3?filename=success-1-6297.mp3"></audio>
+
+<script>
+// ===== BACKGROUND PARTICLES =====
+const canvas=document.getElementById('bg');
+const ctx=canvas.getContext('2d');
+let particles=[];
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener('resize',resize);resize();
+class Particle{
+  constructor(){this.x=Math.random()*canvas.width;this.y=Math.random()*canvas.height;this.vx=(Math.random()-0.5)*0.5;this.vy=(Math.random()-0.5)*0.5;this.size=Math.random()*2;}
+  move(){this.x+=this.vx;this.y+=this.vy;if(this.x<0||this.x>canvas.width)this.vx*=-1;if(this.y<0||this.y>canvas.height)this.vy*=-1;}
+  draw(){ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fillStyle='rgba(0,255,255,0.6)';ctx.fill();}
+}
+for(let i=0;i<100;i++){particles.push(new Particle());}
+function animateBG(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p=>{p.move();p.draw();});
+  requestAnimationFrame(animateBG);
+}
+animateBG();
+
+// ===== GAME LOGIC =====
+const startBtn=document.getElementById('startBtn');
+const modeSelect=document.getElementById('modeSelect');
+const difficultySelect=document.getElementById('difficultySelect');
+const board=document.getElementById('board');
+const cells=document.querySelectorAll('.cell');
+const statusText=document.getElementById('status');
+const scoreboard=document.getElementById('scoreboard');
+const playerScoreText=document.getElementById('playerScore');
+const computerScoreText=document.getElementById('computerScore');
+const drawScoreText=document.getElementById('drawScore');
+const restartBtn=document.getElementById('restartBtn');
+const bgm=document.getElementById('bgm');
+const clickSound=document.getElementById('clickSound');
+const winSound=document.getElementById('winSound');
+const popup=document.getElementById('popup');
+const popupText=document.getElementById('popupText');
+const popupClose=document.getElementById('popupClose');
+
+let mode='pvc';
+let difficulty='medium';
+let options=["","","","","","","","",""];
+let currentPlayer='O';
+let running=false;
+let playerScore=localStorage.getItem('playerScore')||0;
+let computerScore=localStorage.getItem('computerScore')||0;
+let drawScore=localStorage.getItem('drawScore')||0;
+playerScoreText.textContent=playerScore;
+computerScoreText.textContent=computerScore;
+drawScoreText.textContent=drawScore;
+
+const winConditions=[
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+startBtn.onclick=()=>{
+  clickSound.play();
+  startBtn.style.display='none';
+  modeSelect.style.display='block';
+  difficultySelect.style.display='block';
+  restartBtn.style.display='inline-block';
+  scoreboard.style.display='block';
+  bgm.play();
+  statusText.innerHTML='Choose Mode and Start Playing!';
+  board.style.display='grid';
+  running=true;
+}
+
+modeSelect.onchange=()=>{mode=modeSelect.value;}
+difficultySelect.onchange=()=>{difficulty=difficultySelect.value;}
+
+cells.forEach(cell=>cell.addEventListener('click',()=>cellClicked(cell)));
+restartBtn.onclick=()=>resetBoard();
+popupClose.onclick=()=>{popup.style.display='none';resetBoard();}
+
+function cellClicked(cell){
+  const index=cell.getAttribute('data-index');
+  if(options[index]!==""||!running)return;
+  clickSound.play();
+  cell.textContent=currentPlayer;
+  cell.classList.add(currentPlayer==='O'?'neon-o':'neon-x');
+  options[index]=currentPlayer;
+  if(checkWinner())return;
+  if(mode==='pvp')togglePlayer();
+  else if(mode==='pvc'&&running)setTimeout(computerMove,600);
+}
+
+function togglePlayer(){currentPlayer=currentPlayer==='O'?'X':'O';statusText.textContent=`${currentPlayer==='O'?'Player 1':'Player 2'}'s Turn`;}
+
+function computerMove(){
+  let empty=[];
+  for(let i=0;i<9;i++){if(options[i]==="")empty.push(i);}
+  if(empty.length===0)return;
+  let move;
+  if(difficulty==='easy'){move=empty[Math.floor(Math.random()*empty.length)];}
+  else if(difficulty==='medium'){
+    move=tryWinOrBlock('X')??tryWinOrBlock('O')??empty[Math.floor(Math.random()*empty.length)];
+  }else{
+    move=minimax(options,'X').index;
+  }
+  const cell=cells[move];
+  options[move]='X';
+  cell.textContent='X';
+  cell.classList.add('neon-x');
+  checkWinner();
+}
+
+function tryWinOrBlock(sym){
+  for(const [a,b,c] of winConditions){
+    const line=[options[a],options[b],options[c]];
+    if(line.filter(x=>x===sym).length===2 && line.includes(""))return [a,b,c][line.indexOf("")];
+  }
+  return null;
+}
+
+function checkWinner(){
+  for(const [a,b,c] of winConditions){
+    if(options[a] && options[a]===options[b] && options[a]===options[c]){
+      winSound.play();
+      running=false;
+      popup.style.display='block';
+      popupText.innerHTML=(options[a]==='O'?'Player Wins! 🎉':'Computer Wins! 💻');
+      if(options[a]==='O'){playerScore++;localStorage.setItem('playerScore',playerScore);}
+      else{computerScore++;localStorage.setItem('computerScore',computerScore);}
+      updateScores();
+      return true;
+    }
+  }
+  if(!options.includes("")){
+    drawScore++;localStorage.setItem('drawScore',drawScore);
+    popup.style.display='block';
+    popupText.textContent='Draw! 😅';
+    updateScores();
+    running=false;
+    return true;
+  }
+  return false;
+}
+
+function updateScores(){
+  playerScoreText.textContent=playerScore;
+  computerScoreText.textContent=computerScore;
+  drawScoreText.textContent=drawScore;
+}
+
+function resetBoard(){
+  options=["","","","","","","","",""];
+  cells.forEach(c=>{c.textContent="";c.classList.remove('neon-o','neon-x');});
+  running=true;
+  currentPlayer='O';
+  statusText.textContent='Player (O) starts!';
+}
+
+function minimax(newBoard,player){
+  const availSpots=newBoard.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+  const winner=checkAIWin(newBoard);
+  if(winner==='O')return {score:-10};
+  else if(winner==='X')return {score:10};
+  else if(availSpots.length===0)return {score:0};
+  const moves=[];
+  for(let i=0;i<availSpots.length;i++){
+    const move={};
+    move.index=availSpots[i];
+    newBoard[availSpots[i]]=player;
+    const result=player==='X'?minimax(newBoard,'O'):minimax(newBoard,'X');
+    move.score=result.score;
+    newBoard[availSpots[i]]="";
+    moves.push(move);
+  }
+  let bestMove;
+  if(player==='X'){
+    let bestScore=-Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score>bestScore){bestScore=moves[i].score;bestMove=i;}
+    }
+  }else{
+    let bestScore=Infinity;
+    for(let i=0;i<moves.length;i++){
+      if(moves[i].score<bestScore){bestScore=moves[i].score;bestMove=i;}
+    }
+  }
+  return moves[bestMove];
+}
+function checkAIWin(board){
+  for(const [a,b,c] of winConditions){
+    if(board[a] && board[a]===board[b] && board[a]===board[c])return board[a];
+  }
+  return null;
+}
+</script>
+</body>
+</html>
